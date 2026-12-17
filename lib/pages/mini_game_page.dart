@@ -1,7 +1,9 @@
-
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 
 class MiniGamePage extends StatefulWidget {
   const MiniGamePage({super.key});
@@ -101,24 +103,110 @@ class _MiniGamePageState extends State<MiniGamePage> {
   int _stepIndex = 0;
   int _score = 0;
   int _mistakes = 0;
+
   bool _finished = false;
   bool _gameOver = false;
+
   String? _feedback;
   bool? _lastAnswerCorrect;
 
+  // Variabel untuk fitur shake.
+  StreamSubscription<AccelerometerEvent>? _accelerometerSubscription;
+
+  int _shakeCount = 0;
+
+  static const int _requiredShakes = 5;
+
+  DateTime _lastShakeTime =
+      DateTime.fromMillisecondsSinceEpoch(0);
+
   _CoffeeLevel get _level => _levels[_levelIndex];
 
-  List<String> get _availableChoices {
-    final remaining = _level.choices
-        .where((choice) => !_level.steps.take(_stepIndex).contains(choice))
-        .toList();
-
-    // Acak pilihan setiap kali level dimulai.
-    return remaining;
+  // Memeriksa apakah langkah saat ini membutuhkan shake.
+  bool get _isShakeStep {
+    return !_finished &&
+        !_gameOver &&
+        _stepIndex < _level.steps.length &&
+        _level.steps[_stepIndex] == 'Aduk perlahan';
   }
 
+  // Pilihan yang belum dikerjakan.
+  List<String> get _availableChoices {
+    return _level.choices
+        .where(
+          (choice) =>
+              !_level.steps.take(_stepIndex).contains(choice),
+        )
+        .toList();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Sensor hanya dijalankan pada perangkat non-web.
+    if (!kIsWeb) {
+      _accelerometerSubscription =
+          accelerometerEventStream().listen(
+        _handleAccelerometer,
+        onError: (error) {
+          debugPrint('Accelerometer error: $error');
+        },
+      );
+    }
+  }
+
+  // Mendeteksi gerakan shake dari sensor accelerometer.
+  void _handleAccelerometer(AccelerometerEvent event) {
+    if (!mounted ||
+        !_isShakeStep ||
+        _feedback != null) {
+      return;
+    }
+
+    // Menghitung besar percepatan pada tiga sumbu.
+    final acceleration = sqrt(
+      event.x * event.x +
+          event.y * event.y +
+          event.z * event.z,
+    );
+
+    // Batas sensitivitas shake.
+    if (acceleration < 14.5) return;
+
+    final now = DateTime.now();
+
+    // Memberikan jeda agar satu gerakan tidak
+    // terhitung berkali-kali.
+    if (now.difference(_lastShakeTime).inMilliseconds < 400) {
+      return;
+    }
+
+    _lastShakeTime = now;
+
+    setState(() {
+      _shakeCount++;
+    });
+
+    // Jika sudah 5 kali, langkah dianggap berhasil.
+    if (_shakeCount >= _requiredShakes) {
+      _selectChoice('Aduk perlahan');
+    }
+  }
+
+  @override
+  void dispose() {
+    _accelerometerSubscription?.cancel();
+    super.dispose();
+  }
+
+  // Memeriksa jawaban pemain.
   void _selectChoice(String choice) {
-    if (_finished || _gameOver || _feedback != null) return;
+    if (_finished ||
+        _gameOver ||
+        _feedback != null) {
+      return;
+    }
 
     final expected = _level.steps[_stepIndex];
 
@@ -126,27 +214,35 @@ class _MiniGamePageState extends State<MiniGamePage> {
       if (choice == expected) {
         _score += 10;
         _stepIndex++;
+
         _lastAnswerCorrect = true;
 
         if (_stepIndex == _level.steps.length) {
-          _feedback = 'Mantap! Pesanan ${_level.name} selesai.';
-          _lastAnswerCorrect = true;
+          _feedback =
+              'Mantap! Pesanan ${_level.name} selesai.';
         } else {
-          _feedback = 'Benar! Lanjutkan ke langkah berikutnya.';
+          _feedback =
+              'Benar! Lanjutkan ke langkah berikutnya.';
         }
       } else {
         _score = max(0, _score - 3);
         _mistakes++;
+
         _lastAnswerCorrect = false;
-        _feedback = 'Belum tepat. Coba pikirkan urutan resepnya.';
+        _feedback =
+            'Belum tepat. Coba pikirkan urutan resepnya.';
       }
     });
   }
 
+  // Melanjutkan permainan.
   void _continueGame() {
     setState(() {
       _feedback = null;
       _lastAnswerCorrect = null;
+
+      // Reset hitungan shake.
+      _shakeCount = 0;
 
       if (_stepIndex >= _level.steps.length) {
         if (_levelIndex < _levels.length - 1) {
@@ -159,16 +255,24 @@ class _MiniGamePageState extends State<MiniGamePage> {
     });
   }
 
+  // Mengulang seluruh permainan.
   void _restartGame() {
     setState(() {
       _levelIndex = 0;
       _stepIndex = 0;
+
       _score = 0;
       _mistakes = 0;
+
       _finished = false;
       _gameOver = false;
+
       _feedback = null;
       _lastAnswerCorrect = null;
+
+      _shakeCount = 0;
+      _lastShakeTime =
+          DateTime.fromMillisecondsSinceEpoch(0);
     });
   }
 
@@ -187,6 +291,7 @@ class _MiniGamePageState extends State<MiniGamePage> {
     );
   }
 
+  // Tampilan utama permainan.
   Widget _buildGame() {
     final progress = _stepIndex / _level.steps.length;
 
@@ -199,11 +304,17 @@ class _MiniGamePageState extends State<MiniGamePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildHeader(),
+
               const SizedBox(height: 20),
+
               _buildScoreCard(),
+
               const SizedBox(height: 22),
+
               _buildOrderCard(),
+
               const SizedBox(height: 20),
+
               Row(
                 children: [
                   const Expanded(
@@ -226,7 +337,9 @@ class _MiniGamePageState extends State<MiniGamePage> {
                   ),
                 ],
               ),
+
               const SizedBox(height: 10),
+
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: LinearProgressIndicator(
@@ -236,15 +349,21 @@ class _MiniGamePageState extends State<MiniGamePage> {
                   color: caramel,
                 ),
               ),
+
               const SizedBox(height: 16),
+
               if (_feedback != null) ...[
                 _buildFeedback(),
+
                 const SizedBox(height: 14),
+
                 FilledButton(
                   onPressed: _continueGame,
                   style: FilledButton.styleFrom(
                     backgroundColor: coffee,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 14,
+                    ),
                   ),
                   child: Text(
                     _stepIndex >= _level.steps.length
@@ -254,12 +373,16 @@ class _MiniGamePageState extends State<MiniGamePage> {
                         : 'Lanjutkan',
                   ),
                 ),
+              ] else if (_isShakeStep) ...[
+                _buildShakeChallenge(),
               ] else ...[
                 const Text(
                   'Pilih tindakan yang benar untuk menyelesaikan pesanan.',
                   style: TextStyle(color: Colors.black54),
                 ),
+
                 const SizedBox(height: 12),
+
                 ..._availableChoices.map(
                   (choice) => Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -287,7 +410,9 @@ class _MiniGamePageState extends State<MiniGamePage> {
                   ),
                 ),
               ],
+
               const SizedBox(height: 16),
+
               OutlinedButton.icon(
                 onPressed: _restartGame,
                 icon: const Icon(Icons.restart_alt),
@@ -300,6 +425,94 @@ class _MiniGamePageState extends State<MiniGamePage> {
     );
   }
 
+  // Tampilan tantangan shake.
+  Widget _buildShakeChallenge() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1E4D5),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: caramel),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.vibration,
+            size: 65,
+            color: coffee,
+          ),
+
+          const SizedBox(height: 12),
+
+          const Text(
+            'SHAKE CHALLENGE!',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: coffee,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            kIsWeb
+                ? 'Fitur shake hanya tersedia di aplikasi HP.'
+                : 'Goyangkan HP kamu untuk mengaduk racikan kopi!',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.black54,
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          Text(
+            '$_shakeCount / $_requiredShakes',
+            style: const TextStyle(
+              fontSize: 34,
+              fontWeight: FontWeight.bold,
+              color: coffee,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          LinearProgressIndicator(
+            value: _shakeCount / _requiredShakes,
+            minHeight: 10,
+            backgroundColor: Colors.white,
+            color: caramel,
+            borderRadius: BorderRadius.circular(10),
+          ),
+
+          const SizedBox(height: 12),
+
+          Text(
+            kIsWeb
+                ? 'Buka aplikasi di HP untuk mencoba fitur ini.'
+                : 'Goyangkan HP sebanyak 5 kali.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: coffee,
+            ),
+          ),
+
+          if (kIsWeb) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: () => _selectChoice('Aduk perlahan'),
+              child: const Text('Lewati untuk pengujian Web'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // Header permainan.
   Widget _buildHeader() {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -311,8 +524,13 @@ class _MiniGamePageState extends State<MiniGamePage> {
       ),
       child: Row(
         children: [
-          const Text('☕', style: TextStyle(fontSize: 48)),
+          const Text(
+            '☕',
+            style: TextStyle(fontSize: 48),
+          ),
+
           const SizedBox(width: 16),
+
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,7 +543,9 @@ class _MiniGamePageState extends State<MiniGamePage> {
                     letterSpacing: 2,
                   ),
                 ),
+
                 const SizedBox(height: 5),
+
                 Text(
                   'Level ${_levelIndex + 1}: ${_level.name}',
                   style: const TextStyle(
@@ -334,10 +554,14 @@ class _MiniGamePageState extends State<MiniGamePage> {
                     fontSize: 22,
                   ),
                 ),
+
                 const SizedBox(height: 5),
+
                 Text(
                   _level.description,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(
+                    color: Colors.white,
+                  ),
                 ),
               ],
             ),
@@ -347,6 +571,7 @@ class _MiniGamePageState extends State<MiniGamePage> {
     );
   }
 
+  // Kartu skor.
   Widget _buildScoreCard() {
     return Row(
       children: [
@@ -357,7 +582,9 @@ class _MiniGamePageState extends State<MiniGamePage> {
             value: '$_score',
           ),
         ),
+
         const SizedBox(width: 12),
+
         Expanded(
           child: _statCard(
             icon: Icons.local_fire_department_outlined,
@@ -365,7 +592,9 @@ class _MiniGamePageState extends State<MiniGamePage> {
             value: '$_mistakes',
           ),
         ),
+
         const SizedBox(width: 12),
+
         Expanded(
           child: _statCard(
             icon: Icons.school_outlined,
@@ -383,16 +612,23 @@ class _MiniGamePageState extends State<MiniGamePage> {
     required String value,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 8),
+      padding: const EdgeInsets.symmetric(
+        vertical: 15,
+        horizontal: 8,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE9DDD0)),
+        border: Border.all(
+          color: const Color(0xFFE9DDD0),
+        ),
       ),
       child: Column(
         children: [
           Icon(icon, color: coffee, size: 25),
+
           const SizedBox(height: 8),
+
           Text(
             value,
             style: const TextStyle(
@@ -401,7 +637,9 @@ class _MiniGamePageState extends State<MiniGamePage> {
               color: coffee,
             ),
           ),
+
           const SizedBox(height: 4),
+
           Text(
             label,
             style: const TextStyle(
@@ -414,6 +652,7 @@ class _MiniGamePageState extends State<MiniGamePage> {
     );
   }
 
+  // Kartu pesanan pelanggan dan riwayat racikan.
   Widget _buildOrderCard() {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -432,12 +671,16 @@ class _MiniGamePageState extends State<MiniGamePage> {
               fontWeight: FontWeight.bold,
             ),
           ),
+
           const SizedBox(height: 10),
+
           Text(
             _level.icon,
             style: const TextStyle(fontSize: 54),
           ),
+
           const SizedBox(height: 8),
+
           Text(
             _level.name,
             style: const TextStyle(
@@ -446,13 +689,19 @@ class _MiniGamePageState extends State<MiniGamePage> {
               color: coffee,
             ),
           ),
+
           const SizedBox(height: 6),
+
           Text(
             'Racik pesanan sesuai urutan yang benar.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.brown.shade700),
+            style: TextStyle(
+              color: Colors.brown.shade700,
+            ),
           ),
+
           const SizedBox(height: 18),
+
           Align(
             alignment: Alignment.centerLeft,
             child: Text(
@@ -463,14 +712,21 @@ class _MiniGamePageState extends State<MiniGamePage> {
               ),
             ),
           ),
+
           const SizedBox(height: 10),
+
           if (_stepIndex == 0)
             const Text(
               'Belum ada langkah. Mulai meracik!',
               style: TextStyle(color: Colors.black54),
             )
           else
-            ..._level.steps.take(_stepIndex).toList().asMap().entries.map(
+            ..._level.steps
+                .take(_stepIndex)
+                .toList()
+                .asMap()
+                .entries
+                .map(
               (entry) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
@@ -480,8 +736,12 @@ class _MiniGamePageState extends State<MiniGamePage> {
                       color: Color(0xFF56805A),
                       size: 20,
                     ),
+
                     const SizedBox(width: 8),
-                    Expanded(child: Text(entry.value)),
+
+                    Expanded(
+                      child: Text(entry.value),
+                    ),
                   ],
                 ),
               ),
@@ -491,6 +751,7 @@ class _MiniGamePageState extends State<MiniGamePage> {
     );
   }
 
+  // Pesan feedback.
   Widget _buildFeedback() {
     final correct = _lastAnswerCorrect ?? false;
 
@@ -505,10 +766,16 @@ class _MiniGamePageState extends State<MiniGamePage> {
       child: Row(
         children: [
           Icon(
-            correct ? Icons.check_circle : Icons.lightbulb_outline,
-            color: correct ? Colors.green.shade800 : Colors.deepOrange,
+            correct
+                ? Icons.check_circle
+                : Icons.lightbulb_outline,
+            color: correct
+                ? Colors.green.shade800
+                : Colors.deepOrange,
           ),
+
           const SizedBox(width: 10),
+
           Expanded(
             child: Text(
               _feedback ?? '',
@@ -525,6 +792,7 @@ class _MiniGamePageState extends State<MiniGamePage> {
     );
   }
 
+  // Halaman hasil akhir.
   Widget _buildResult() {
     final maxScore = _levels.fold<int>(
       0,
@@ -548,12 +816,19 @@ class _MiniGamePageState extends State<MiniGamePage> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFE9DDD0)),
+              border: Border.all(
+                color: const Color(0xFFE9DDD0),
+              ),
             ),
             child: Column(
               children: [
-                const Text('🏆', style: TextStyle(fontSize: 76)),
+                const Text(
+                  '🏆',
+                  style: TextStyle(fontSize: 76),
+                ),
+
                 const SizedBox(height: 12),
+
                 const Text(
                   'Academy Selesai!',
                   textAlign: TextAlign.center,
@@ -563,12 +838,16 @@ class _MiniGamePageState extends State<MiniGamePage> {
                     color: coffee,
                   ),
                 ),
+
                 const SizedBox(height: 8),
+
                 const Text(
                   'Kamu telah menyelesaikan semua tantangan kopi.',
                   textAlign: TextAlign.center,
                 ),
+
                 const SizedBox(height: 24),
+
                 Text(
                   '$_score poin',
                   style: const TextStyle(
@@ -577,15 +856,23 @@ class _MiniGamePageState extends State<MiniGamePage> {
                     color: coffee,
                   ),
                 ),
+
                 const SizedBox(height: 8),
+
                 Chip(
-                  avatar: const Icon(Icons.workspace_premium),
+                  avatar: const Icon(
+                    Icons.workspace_premium,
+                  ),
                   label: Text(rating),
                   backgroundColor: const Color(0xFFF1E4D5),
                 ),
+
                 const SizedBox(height: 16),
+
                 Text('Kesalahan: $_mistakes'),
+
                 const SizedBox(height: 24),
+
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
@@ -598,9 +885,12 @@ class _MiniGamePageState extends State<MiniGamePage> {
                     ),
                   ),
                 ),
+
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Kembali ke Dashboard'),
+                  child: const Text(
+                    'Kembali ke Dashboard',
+                  ),
                 ),
               ],
             ),

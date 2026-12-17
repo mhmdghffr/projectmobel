@@ -29,7 +29,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF6F4E37),
+          seedColor: const Color.fromARGB(255, 17, 20, 234),
           brightness: Brightness.light,
         ),
         scaffoldBackgroundColor: const Color(0xFFFAF7F2),

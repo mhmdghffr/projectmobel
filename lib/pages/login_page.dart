@@ -30,7 +30,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _obscurePassword = true;
 
   static const Color primaryBrown = Color(0xFF6D4C41);
-  static const Color backgroundColor = Color(0xFFFFF8F0);
+  static const Color backgroundColor = Color.fromARGB(255, 10, 208, 59);
 
   bool get _isBusy => _isLoading || _isBiometricLoading;
 
@@ -168,7 +168,7 @@ class _LoginPageState extends State<LoginPage> {
               },
               style: ElevatedButton.styleFrom(
                 backgroundColor: primaryBrown,
-                foregroundColor: Colors.white,
+                foregroundColor: Colors.red,
               ),
               child: const Text('Aktifkan'),
             ),
@@ -387,10 +387,10 @@ class _LoginPageState extends State<LoginPage> {
                         hintText: 'Masukkan username',
                         prefixIcon: const Icon(
                           Icons.person_outline,
-                          color: primaryBrown,
+                          color: Color.fromARGB(255, 109, 65, 65),
                         ),
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: const Color.fromARGB(255, 236, 5, 5),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -454,7 +454,7 @@ class _LoginPageState extends State<LoginPage> {
                                 },
                         ),
                         filled: true,
-                        fillColor: Colors.white,
+                        fillColor: const Color.fromARGB(255, 191, 253, 93),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -547,7 +547,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: primaryBrown,
+                          foregroundColor: const Color.fromARGB(255, 16, 235, 34),
                           side: const BorderSide(
                             color: primaryBrown,
                             width: 1.4,

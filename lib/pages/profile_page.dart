@@ -56,11 +56,11 @@ class ProfilePage extends StatelessWidget {
                 children: [
                   Text('Kesan:', style: TextStyle(fontWeight: FontWeight.bold)),
                   Text(
-                    '[Isi pesan dan kesan dari kamu dan temanmu di sini nanti]',
+                    'Kelas Pemrograman Aplikasi Mobile membuat kami belajar membuat project yang sangat menantang. Dengan timeline yang terbilang cukup cepat, kami sedikit kewalahan apalagi ada momen harus break saat Ghoffar kecelakaan. Tapi justru karena itu kami makin berusaha lagi untuk mengejar project ini dengan waktu yang terpotong hampir 1 minggu',
                   ),
                   SizedBox(height: 12),
                   Text('Saran:', style: TextStyle(fontWeight: FontWeight.bold)),
-                  Text('[Isi saran untuk mata kuliah di sini nanti]'),
+                  Text('Saran kami untuk kelas Pemrograman Aplikasi Mobile di tahun depan materinya lebih diajarkan dikelas sebelum memberikan soal atau tugas. Juga mungkin bisa mempertimbangkan pembuatan sistem antri presentasi yang lebih optimal dari bapak langsung.'),
                 ],
               ),
             ),

@@ -384,12 +384,8 @@ class _AddEmployeePageState extends State<AddEmployeePage> {
                         child: Text('Barista'),
                       ),
                       DropdownMenuItem(
-                        value: 'Kasir',
-                        child: Text('Kasir'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'Supervisor',
-                        child: Text('Supervisor'),
+                        value: 'Akuntan',
+                        child: Text('Akuntan'),
                       ),
                       DropdownMenuItem(
                         value: 'Manager',

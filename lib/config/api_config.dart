@@ -8,7 +8,7 @@ class ApiConfig {
   static const String emulatorApi = 'http://10.0.2.2/cafe_api';
 
   // IP komputer yang menjalankan XAMPP
-  static const String physicalDeviceApi = 'http://192.168.0.103/cafe_api';
+  static const String physicalDeviceApi = 'http://10.254.126.101/cafe_api';
 
   static const String productionApi = '';
 
